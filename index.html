@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Vòng quay may mắn</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #fff1f2, #fdecef);
+}
+
+h2 {
+    color: #b03060;
+    margin-bottom: 15px;
+}
+
+.wheel-container {
+    position: relative;
+}
+
+canvas {
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+}
+
+/* Mũi tên */
+.pointer {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 26px solid #ff4d6d;
+}
+
+button {
+    margin-top: 25px;
+    padding: 12px 30px;
+    font-size: 16px;
+    border: none;
+    border-radius: 10px;
+    background: #ff4d6d;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #e63950;
+}
+
+/* Popup */
+.popup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+.popup-content {
+    background: white;
+    padding: 25px 30px;
+    border-radius: 16px;
+    text-align: center;
+    width: 330px;
+}
+
+.popup-content h3 {
+    color: #b03060;
+    margin-bottom: 20px;
+    white-space: pre-line;
+}
+
+/* Nút popup */
+.popup-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.popup-actions button {
+    width: 150px;
+    height: 48px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* Nhận quà */
+.btn-primary {
+    background: #ff4d6d;
+    color: white;
+}
+
+/* Quay lại */
+.btn-secondary {
+    background: #ffe0e6;
+    color: #b03060;
+}
+
+.btn-secondary:hover {
+    background: #ffc2d1;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Vòng quay cho em 2/2</h2>
+
+<div class="wheel-container">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="420" height="420"></canvas>
+</div>
+
+<button onclick="spin()">Quay</button>
+
+<!-- Popup -->
+<div class="popup" id="popup">
+    <div class="popup-content">
+        <h3 id="popupText"></h3>
+        <div class="popup-actions">
+            <button class="btn-primary" onclick="goToGift()">Nhận quà</button>
+            <button class="btn-secondary" onclick="closePopup()">Quay lại nha</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+const prizes = [
+    "Đồ ăn",
+    "Nước uống",
+    "Đưa đi đón về",
+    "Một cái ôm",
+    "Một nụ hôn",
+    "May mắn lần sau"
+];
+
+const colors = [
+    "#ffcad4",
+    "#ffe5d9",
+    "#fde2e4",
+    "#e2ece9",
+    "#dee2ff",
+    "#f1f0ff"
+];
+
+const center = canvas.width / 2;
+const radius = center - 10;
+const sliceAngle = 2 * Math.PI / prizes.length;
+
+let startAngle = 0;
+let spinning = false;
+let isFirstSpin = true;
+
+function drawWheel() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < prizes.length; i++) {
+        const angle = startAngle + i * sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, angle, angle + sliceAngle);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(angle + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#333";
+        ctx.font = "16px Arial";
+        ctx.fillText(prizes[i], radius - 15, 5);
+        ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = "#ff4d6d";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+drawWheel();
+
+function easeOut(t) {
+    return 1 - Math.pow(1 - t, 3);
+}
+
+function spin() {
+    if (spinning) return;
+    spinning = true;
+
+    const spinTime = 10000;
+    const rounds = 15;
+    const startTime = performance.now();
+    let totalRotation;
+
+    if (isFirstSpin) {
+        const forcedIndex = 1;
+
+        const randomOffset =
+            (Math.random() - 0.5) * sliceAngle * 0.8;
+
+        const targetAngle =
+            (-Math.PI / 2)
+            - forcedIndex * sliceAngle
+            - sliceAngle / 2
+            + randomOffset;
+
+        totalRotation = rounds * 2 * Math.PI + targetAngle;
+        isFirstSpin = false;
+    } else {
+        totalRotation = Math.random() * 8 * Math.PI + 10 * Math.PI;
+    }
+
+    function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / spinTime, 1);
+        startAngle = totalRotation * easeOut(progress);
+        drawWheel();
+
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        } else {
+            spinning = false;
+            showResult();
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+function showResult() {
+    let angle = (-Math.PI / 2 - startAngle) % (2 * Math.PI);
+    if (angle < 0) angle += 2 * Math.PI;
+
+    const index = Math.floor(angle / sliceAngle);
+
+    document.getElementById("popupText").innerText =
+        "Phần thưởng của em là:\n" +
+        prizes[index] +
+        "\n Chụp hình gửi cho anh nha";
+
+    document.getElementById("popup").style.display = "flex";
+}
+
+function closePopup() {
+    document.getElementById("popup").style.display = "none";
+}
+
+function goToGift() {
+    window.open(
+        "https://www.facebook.com/n.quang161/",
+        "_blank"
+    );
+    closePopup();
+}
+</script>
+
+</body>
+</html>
